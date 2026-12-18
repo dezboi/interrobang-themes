@@ -383,8 +383,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-// Point this folder path to wherever you upload cards_synced/ on interrobang-game.com
-const ASSET_BASE = './cards_synced/';
+// Card images live in the same folder as this page
+const ASSET_BASE = './';
 
 const DECK = [
   { id: '01', file: '01_courier_bicycle.png', title: 'Courier Bicycle', cat: 'Vehicle', sub: 'VEHICLE — TIER 1 STARTER', stats: 'RANGE: LOCAL | UPKEEP: FREE', rules: 'Earned by passing the Tidewater Express day-one trial. Free to run across home blocks; lock at the kerb to deter night thieves.' },
@@ -490,7 +490,7 @@ const violetRim = new THREE.PointLight(0xa855f7, 4.5, 18);
 violetRim.position.set(5, -2, 4);
 scene.add(violetRim);
 
-// Fallback procedural texture if local file hasn't been placed in ./cards_synced/ yet
+// Fallback procedural texture if a card image fails to load
 function createPlaceholderTexture(label, sub) {
   const c = document.createElement('canvas');
   c.width = 500; c.height = 700;
