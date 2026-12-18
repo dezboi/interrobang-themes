@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interrobang — Collectible Card Deck & Pack Opener</title>
+<style>
+  :root {
+    --bg: #07090e;
+    --panel: rgba(13, 18, 28, 0.88);
+    --border: rgba(94, 234, 212, 0.25);
+    --cyan: #38bdf8;
+    --teal: #2dd4bf;
+    --amber: #f59e0b;
+    --violet: #a855f7;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 50% 18%, #11192b 0%, var(--bg) 70%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 2rem;
+    background: rgba(7, 9, 14, 0.92);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    backdrop-filter: blur(10px);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .glyph {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--cyan);
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .brand span {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  button.tab-btn, button.action-btn {
+    background: rgba(30, 41, 59, 0.75);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.55rem 1.05rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  button.tab-btn:hover, button.action-btn:hover {
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+  }
+  button.tab-btn.active {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.25));
+    border-color: var(--cyan);
+    color: #fff;
+  }
+  button.action-btn.primary {
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    border: none;
+    color: #fff;
+    padding: 0.7rem 1.4rem;
+    font-size: 0.92rem;
+  }
+
+  /* 3D STAGE (Pack Opener & Card Inspector) */
+  #stage-section {
+    position: relative;
+    width: 100%;
+    height: 74vh;
+    min-height: 520px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 1.5rem;
+  }
+  #three-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #three-canvas:active { cursor: grabbing; }
+  .stage-hud {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    padding: 0.75rem 1.25rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .stage-caption {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    text-align: center;
+    pointer-events: none;
+    background: rgba(7, 9, 14, 0.72);
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .stage-caption strong { color: var(--cyan); }
+
+  /* GALLERY VIEW */
+  #gallery-section {
+    display: none;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 1.75rem 2rem 4rem;
+  }
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    background: var(--panel);
+    padding: 1rem 1.25rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .search-input, .filter-select {
+    background: #0b101b;
+    color: var(--text);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    padding: 0.55rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.88rem;
+  }
+  .search-input { min-width: 240px; flex: 1; max-width: 360px; }
+  .count-pill {
+    font-size: 0.82rem;
+    color: var(--teal);
+    font-weight: 600;
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 1.35rem;
+  }
+  .card-tile {
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 0.65rem;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .card-tile:hover {
+    transform: translateY(-6px);
+    border-color: var(--cyan);
+    box-shadow: 0 10px 26px rgba(56, 189, 248, 0.22);
+  }
+  .card-tile img {
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #05070b;
+  }
+  .card-meta {
+    width: 100%;
+    margin-top: 0.6rem;
+    text-align: center;
+  }
+  .card-meta .num {
+    font-size: 0.7rem;
+    color: var(--amber);
+    letter-spacing: 0.08em;
+    font-weight: 700;
+  }
+  .card-meta h3 {
+    font-size: 0.92rem;
+    margin: 0.15rem 0;
+    color: #fff;
+  }
+  .card-meta p {
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+
+  /* MODAL FOR 3D INSPECTION FROM GALLERY */
+  #inspect-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(4, 6, 10, 0.88);
+    backdrop-filter: blur(8px);
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+  .modal-card {
+    background: #0d1320;
+    border: 1px solid var(--cyan);
+    border-radius: 14px;
+    max-width: 780px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    box-shadow: 0 0 40px rgba(56, 189, 248, 0.25);
+  }
+  @media (max-width: 680px) {
+    .modal-card { grid-template-columns: 1fr; max-height: 90vh; overflow-y: auto; }
+  }
+  .modal-card img {
+    width: 100%;
+    max-height: 440px;
+    object-fit: contain;
+    border-radius: 10px;
+  }
+  .modal-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .badge {
+    display: inline-block;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    margin-bottom: 0.5rem;
+  }
+  .modal-info h2 { font-size: 1.45rem; color: #fff; }
+  .modal-info .sub { color: var(--amber); font-size: 0.82rem; font-weight: 600; margin-top: 0.2rem; }
+  .modal-info .rules {
+    margin-top: 1rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-size: 0.94rem;
+    background: rgba(15, 23, 42, 0.8);
+    padding: 0.9rem;
+    border-radius: 8px;
+    border-left: 3px solid var(--teal);
+  }
+  .modal-info .stats {
+    margin-top: 0.85rem;
+    font-family: monospace;
+    font-size: 0.84rem;
+    color: var(--teal);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="glyph">‽</span>
+    <div>
+      <h1>Interrobang Deck</h1>
+      <span>Off-Hour Games · 64-Card Collectible Archive</span>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="btn-pack-mode" onclick="switchMode('pack')">3D Booster Pack Opener</button>
+    <button class="tab-btn" id="btn-gallery-mode" onclick="switchMode('gallery')">Full 64-Card Gallery</button>
+    <button class="tab-btn" id="btn-back-toggle" onclick="toggleCardBack()">Back: Interrobang ‽</button>
+  </div>
+</header>
+
+<!-- 3D THREE.JS BOOSTER PACK STAGE -->
+<section id="stage-section">
+  <div class="stage-caption" id="stage-caption">
+    Click <strong>Open 4-Card Booster Pack</strong>, then click cards to flip or drag to inspect in 3D
+  </div>
+  <canvas id="three-canvas"></canvas>
+  <div class="stage-hud">
+    <button class="action-btn primary" onclick="dealBoosterPack()">Open 4-Card Booster Pack</button>
+    <button class="action-btn" onclick="flipAllCards()">Flip All Cards</button>
+    <button class="action-btn" onclick="resetCamera()">Reset View</button>
+  </div>
+</section>
+
+<!-- FULL 64-CARD FILTERABLE GALLERY -->
+<section id="gallery-section">
+  <div class="controls-bar">
+    <input type="text" id="search-box" class="search-input" placeholder="Search card name, district, weapon, or lore..." oninput="renderGallery()" />
+    <select id="category-filter" class="filter-select" onchange="renderGallery()">
+      <option value="ALL">All Categories (64)</option>
+      <option value="District">Stella Beach Districts & Zones</option>
+      <option value="City">Cities & Off-World Ports</option>
+      <option value="Vehicle">Vehicles & Progression Ladder</option>
+      <option value="NPC">NPCs, Threats & Vendors</option>
+      <option value="Background">Starter Backgrounds</option>
+      <option value="Weapon">Weapons & Armory</option>
+      <option value="Gear">Essential Gear & Survival</option>
+      <option value="Faction">Factions, Relics & Mysteries</option>
+    </select>
+    <span class="count-pill" id="gallery-count">Showing 64 cards</span>
+  </div>
+  <div class="card-grid" id="card-grid"></div>
+</section>
+
+<!-- DETAIL MODAL -->
+<div id="inspect-modal" onclick="closeModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <img id="modal-img" src="" alt="Card Preview" />
+    <div class="modal-info">
+      <div>
+        <span class="badge" id="modal-cat">CATEGORY</span>
+        <h2 id="modal-title">Card Title</h2>
+        <div class="sub" id="modal-sub">SUBTITLE</div>
+        <div class="rules" id="modal-rules">Rules text</div>
+        <div class="stats" id="modal-stats">STATS</div>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <button class="action-btn primary" onclick="inspectIn3D()">Inspect in 3D Stage</button>
+        <button class="action-btn" onclick="document.getElementById('inspect-modal').style.display='none'">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS VIA IMPORT MAP -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Point this folder path to wherever you upload cards_synced/ on interrobang-game.com
+const ASSET_BASE = './cards_synced/';
+
+const DECK = [
+  { id: '01', file: '01_courier_bicycle.png', title: 'Courier Bicycle', cat: 'Vehicle', sub: 'VEHICLE — TIER 1 STARTER', stats: 'RANGE: LOCAL | UPKEEP: FREE', rules: 'Earned by passing the Tidewater Express day-one trial. Free to run across home blocks; lock at the kerb to deter night thieves.' },
+  { id: '02', file: '02_hover_bike.png', title: 'Tidewater Hover-Bike', cat: 'Vehicle', sub: 'VEHICLE — TIER 2/3 CITY RUNNER', stats: 'COST: $450 | HOLD: 2', rules: 'Speed +2. Unlocks all Stella Beach districts, bridges, and coastal ramps. Vulnerable to theft if left unguarded in The Slips.' },
+  { id: '03', file: '03_under_span_fixer.png', title: 'Under-Span Fixer', cat: 'NPC', sub: 'NPC — UNDERWORLD RUNG 1', stats: 'ZONE: THE SLIPS | RUNG: ENTRY', rules: 'Offers discreet errands in The Slips & Under-Span for people who ask no questions. Pays pocket cash; builds your underworld name.' },
+  { id: '04', file: '04_stella_beach.png', title: 'Stella Beach', cat: 'City', sub: 'LOCATION — HOMEWORLD PORT', stats: 'DISTRICTS: 16 | TIER: HOMEWORLD', rules: 'A coastal city stacked like a tide chart—from brown rust docks and the subterranean Under-Span up to pristine white skybridge towers.' },
+  { id: '05', file: '05_courier_born_in_town.png', title: 'Courier: Born in Town', cat: 'Background', sub: 'BACKGROUND — UNDER-SPAN NATIVE', stats: 'EDGE: RIDING | START: $20 + LOCK', rules: 'Raised in the subterranean Under-Span; wakes in a rented cavern hovel. Known by locals—safer underground than any outsider.' },
+  { id: '06', file: '06_brawler_the_stowaway.png', title: 'Brawler: The Stowaway', cat: 'Background', sub: 'BACKGROUND — DOCKSIDE WORKER', stats: 'EDGE: COMBAT | START: $10 + MEDKIT', rules: 'Former heavy cargo-crawler loader who slipped ashore at The Slips. Built for street brawls and heavy dockside hauling.' },
+  { id: '07', file: '07_hustler_new_to_town.png', title: 'New-To-Town Hustler', cat: 'Background', sub: 'BACKGROUND — NEW TO TOWN', stats: 'CASH: $25 | EDGE: SOCIAL', rules: 'Starts with $25 & Snack. +2 Social Skill. +25% tips on food deliveries and smoother negotiations with fixers and concierges.' },
+  { id: '08', file: '08_vesperan_artifact.png', title: 'Vesperan Artifact', cat: 'Faction', sub: 'RELIC — PRE-VALENCE PUZZLE BOX', stats: 'ORIGIN: ARCHITECTS | RISK: HIGH', rules: 'Left behind by The Architects. Solve via skill-tree manifolds for permanent upgrades—or sell to Aethelgard for high pay and risk.' },
+  { id: '09', file: '09_highway_hover_car.png', title: 'Highway Hover-Car', cat: 'Vehicle', sub: 'VEHICLE — TIER 3/4 REGIONAL', stats: 'COST: $2,800 | HOLD: 6', rules: 'Speed +4. Crosses canals and open wilds. Unlocks inter-city highways to Stella Bay & Vespera Beach.' },
+  { id: '10', file: '10_sleeper_shuttle.png', title: 'Sleeper Shuttle', cat: 'Vehicle', sub: 'VEHICLE — TIER 6 PLANETARY', stats: 'RANGE: PLANETARY | PERK: ONBOARD BED', rules: 'Flies between planetary cities and carries bulk freight holds. Includes an onboard bunk so you can sleep safely between runs.' },
+  { id: '11', file: '11_interstellar_starship.png', title: 'Interstellar Starship', cat: 'Vehicle', sub: 'VEHICLE — TIER 5/7 ENDGAME', stats: 'COST: $95,000 | HOLD: 40', rules: 'Leaves the planet for distant systems. Full mobile home & cargo bay; mines rare ATV ore and hunts Vesperan ruins.' },
+  { id: '12', file: '12_tidewater_express.png', title: 'Tidewater Express', cat: 'Faction', sub: 'FACTION — EMPLOYER', stats: 'TIER: STARTER | PAY: STEADY', rules: 'Pass the Day-1 courier trial to claim your starter bike. Unlocks the Stella Beach job board and steady paychecks.' },
+  { id: '13', file: '13_arisappo.png', title: 'Arisappo', cat: 'City', sub: 'CITY — HIGH-ALTITUDE ASSAY HUB', stats: 'TERRAIN: SALT & SNOW | TRADE: ORE ASSAY', rules: 'Wedged between arid salt flats and snow peaks. Heated underground concourses and mineral assay offices certify high-grade ore.' },
+  { id: '14', file: '14_calamasa.png', title: 'Calamasa', cat: 'City', sub: 'CITY — RED-ROCK RAIL & SHUTTLE HUB', stats: 'TERRAIN: RED MESA | TRADE: MINING SUPPLY', rules: 'High-plains rail and shuttle hub beneath jagged peaks. Feeds interior mining camps with equipment and hauls raw ore back to port.' },
+  { id: '15', file: '15_brestia.png', title: 'Brestia', cat: 'City', sub: 'CITY — SHIPYARD', stats: 'TIER: SHUTTLE | EXPORT: FUEL', rules: 'Equatorial shipyards & atmospheric fuel refineries. Refuels shuttles at -30% cost; all-night dockside markets sell rare hull parts.' },
+  { id: '16', file: '16_tampurich.png', title: 'Tampurich', cat: 'City', sub: 'CITY — FINANCIAL', stats: 'TIER: SHUTTLE | EXPORT: TECH', rules: 'Landlocked lakeside banking & precision manufacturing. Unlocks high-yield credit accounts, starship loans, and Tier-5 avionics.' },
+  { id: '17', file: '17_vespera_spaceport.png', title: 'Vespera Spaceport', cat: 'City', sub: 'PORT — ORBITAL GATEWAY', stats: 'ZONE: VESPERA BEACH | TIER: SPACEPORT', rules: 'Coastal import hub and spaceport north-west of Stella Beach. Departing gate for orbital shuttles, starships, and heavy freight contracts.' },
+  { id: '18', file: '18_stella_bay.png', title: 'Stella Bay', cat: 'City', sub: 'CITY — SOUTHERN RESORT PORT', stats: 'DIRECTION: SOUTH | TRADE: TOURISM & CARGO', rules: 'Sister coastal city to the south. Wealthy beachfront houses tip well on the west side; shady deals lurk across the tracks to the east.' },
+  { id: '19', file: '19_halikar.png', title: 'Halikar', cat: 'City', sub: 'OFF-WORLD — OCEAN FRONTIER PORT', stats: 'SYSTEM: OFF-WORLD | BIOME: ALIEN OCEAN', rules: 'Wind-scoured headland refueling outpost on an alien ocean world. High-risk deep-space trade, rare salvage, and frontier contracts.' },
+  { id: '20', file: '20_oslomar.png', title: 'Oslomar', cat: 'City', sub: 'OFF-WORLD — FJORD PORT', stats: 'TIER: STARSHIP | EXPORT: ATV ORE', rules: 'Cold-fjord exoplanet mining port. Corporate mining ban creates rich independent claims for rare Argentum Tri-Valence (ATV) ore.' },
+  { id: '21', file: '21_the_slips.png', title: 'The Slips', cat: 'District', sub: 'DISTRICT — BROWN SOUTH', stats: 'DANGER: NIGHT | LAW: THIN', rules: 'Crooked waterfront docks & Tidewater Express depot. Unsafe after dusk—carry cash in the bank and lock your bike.' },
+  { id: '22', file: '22_the_under_span.png', title: 'The Under-Span', cat: 'District', sub: 'DISTRICT — UNDERNEATH', stats: 'DANGER: STRANGERS | LAW: NONE', rules: 'Subterranean dry-dock cavern & secret tunnel shortcuts. Zero police presence; locals walk safely while strangers get marked.' },
+  { id: '23', file: '23_the_trough.png', title: 'The Trough', cat: 'District', sub: 'DISTRICT — BUILT-OVER CANALS', stats: 'DANGER: EXTREME | LAW: HOSTILE', rules: 'Covered southern canals, stacked walkways, dead ends, loan sharks, and syndicate bosses. Easy to get lost; dangerous at any hour.' },
+  { id: '24', file: '24_the_bluffs.png', title: 'The Bluffs', cat: 'District', sub: 'DISTRICT — WHITE HEIGHTS', stats: 'DANGER: LOW | LAW: STRICT', rules: 'Soaring coastal white spires linked by enclosed skybridges. High-tip luxury deliveries & strict security patrols; no street-level crime.' },
+  { id: '25', file: '25_midtown_exchange.png', title: 'Midtown Exchange', cat: 'District', sub: 'DISTRICT — BUSINESS CORE', stats: 'DANGER: LOW | LAW: ACTIVE', rules: 'Sprawling indoor mall, food kiosks & loading bays. High volume of food-delivery orders & shift work; patrolled and safe after dark.' },
+  { id: '26', file: '26_the_promenade.png', title: 'The Promenade', cat: 'District', sub: 'DISTRICT — UPPER MIDTOWN', stats: 'DANGER: MINIMAL | LAW: STRICT', rules: 'Covered pedestrian arcades & open luxury plazas. Foot-traffic only—park your bike at the plaza edge for high-tip deliveries.' },
+  { id: '27', file: '27_the_concourse.png', title: 'The Concourse', cat: 'District', sub: 'DISTRICT — TRANSIT HUB', stats: 'DANGER: LOW | LAW: PATROLLED', rules: 'Central monorail, raised roads & inter-city coach station. Connects every Stella Beach tier and outbound routes to Stella Bay.' },
+  { id: '28', file: '28_centerline.png', title: 'Centerline', cat: 'District', sub: 'THOROUGHFARE — THE DIVIDE', stats: 'DANGER: GUARDED | LAW: CHECKPOINT', rules: 'Raised highway & dedicated bike lane splitting low docks from high towers. Fast north-south courier artery; watch for police checkpoints.' },
+  { id: '29', file: '29_highpoint.png', title: 'Highpoint', cat: 'District', sub: 'DISTRICT — WHITE HEIGHTS', stats: 'DANGER: MINIMAL | LAW: STRICT', rules: 'Highest inland summit of Stella Beach. Luxury penthouse deliveries & concierge lockers; steep switchback climb requires motor or hover-bike.' },
+  { id: '30', file: '30_marina_heights.png', title: 'Marina Heights', cat: 'District', sub: 'DISTRICT — WHITE HEIGHTS', stats: 'DANGER: MINIMAL | LAW: STRICT', rules: 'Ocean-view luxury residential towers on the west coast. High-tip apartment deliveries via concierge elevators; heavily patrolled.' },
+  { id: '31', file: '31_beacon_hill.png', title: 'Beacon Hill', cat: 'District', sub: 'DISTRICT — WHITE HEIGHTS', stats: 'DANGER: NONE | LAW: GATED', rules: 'Gated enclave radiating around a central beacon spire. Guardhouse checks entry permits; top-tier tips for cleared couriers.' },
+  { id: '32', file: '32_the_beach.png', title: 'The Beach', cat: 'District', sub: 'DISTRICT — WHITE COAST', stats: 'DANGER: LOW | LAW: PATROLLED', rules: 'White-sand shoreline below the northern bluffs. Open coastal walk & boardwalk kiosks; steep stairs and ramps link to the towers above.' },
+  { id: '33', file: '33_market_ward.png', title: 'Market Ward', cat: 'District', sub: 'DISTRICT — MIDTOWN', stats: 'DANGER: LOW | LAW: PATROLLED', rules: 'Narrow lanes packed with food carts & street stalls. Park your bike at the outer edge and walk in; fast food pickups & hot meals.' },
+  { id: '34', file: '34_canal_street.png', title: 'Canal Street', cat: 'District', sub: 'DISTRICT — MIDTOWN', stats: 'DANGER: MODERATE | LAW: ACTIVE', rules: 'Busy, crowded high street cut by bridged canals & side alleys. High courier traffic, quick meals, and mid-tier doorstep deliveries.' },
+  { id: '35', file: '35_midtown_loop.png', title: 'Midtown Loop', cat: 'District', sub: 'DISTRICT — MIDTOWN', stats: 'DANGER: LOW | LAW: PATROLLED', rules: 'Dense circular grid of mid-rise offices & 24-hour diners ringed by elevated tracks. Round-the-clock shift work & late-night meals.' },
+  { id: '36', file: '36_the_tech_industry.png', title: 'The Tech Industry', cat: 'District', sub: 'DISTRICT — WHITE HEIGHTS', stats: 'DANGER: MINIMAL | LAW: PATROLLED', rules: 'Quiet business-park grid of labs & tech offices, open to anyone. Steady office shift work, hardware deliveries & skill-tree research.' },
+  { id: '37', file: '37_the_warehouses.png', title: 'The Warehouses', cat: 'District', sub: 'DISTRICT — BROWN SOUTH', stats: 'DANGER: AFTER HOURS | LAW: THIN', rules: 'Blue-collar freight yards, fenced lots & service lanes. Gates lock after hours—prime drop-offs for truck hauls & smuggled crates.' },
+  { id: '38', file: '38_the_canals.png', title: 'The Canals', cat: 'District', sub: 'DISTRICT — BROWN SOUTH', stats: 'DANGER: MODERATE | LAW: THIN', rules: 'Ordinary streets cut by dark waterways & junction bridges. Connects the docks to the lower city; hover-bikes cross straight over.' },
+  { id: '39', file: '39_slips_footpad.png', title: 'Slips Footpad', cat: 'NPC', sub: 'THREAT — MUGGER', stats: 'ZONE: THE SLIPS | LOOT: POCKET CASH', rules: 'Steps out of dark doorways after dusk in The Slips. Steals all carried cash on knockout—bank your credits and carry a weapon to deter.' },
+  { id: '40', file: '40_trough_enforcer.png', title: 'Trough Enforcer', cat: 'NPC', sub: 'THREAT — SYNDICATE THUG', stats: 'ZONE: THE TROUGH | DANGER: HIGH', rules: 'Stalks the dead-end walkways of The Trough at any hour. Relentless melee fighter; targets strangers and unpaid debtors.' },
+  { id: '41', file: '41_midtown_outfitter.png', title: 'Midtown Outfitter', cat: 'NPC', sub: 'NPC — CLOTHING ATTENDANT', stats: 'ZONE: MIDTOWN | SHOP: APPAREL', rules: 'Sells durable street gear, padded courier jackets & cold-weather coats. Improves social standing & unlocks entry to upscale plazas.' },
+  { id: '42', file: '42_canal_bookseller.png', title: 'Canal Bookseller', cat: 'NPC', sub: 'NPC — BOOKSTORE CLERK', stats: 'ZONE: CANAL ST. | WORK: SHIFTS', rules: 'Hires reliable couriers for quiet evening counter shifts. Sells technical manuals, star-system guides & Pre-Valence lore.' },
+  { id: '43', file: '43_ground_car_mechanic.png', title: 'Ground-Car Mechanic', cat: 'NPC', sub: 'NPC — GARAGE MECHANIC', stats: 'TIER: GROUND CAR | SERVICE: REPAIR', rules: 'Repairs road cars & trucks, installs cargo trunks & anti-theft trackers. Hires out for machine piecework & fix-it shifts.' },
+  { id: '44', file: '44_hover_vehicle_mechanic.png', title: 'Hover-Vehicle Mechanic', cat: 'NPC', sub: 'NPC — REPULSOR TECH', stats: 'TIER: HOVER | SERVICE: TUNING', rules: 'Tunes hover-bikes & hover-cars, upgrades thruster cells & boost capacitors. Recognizes Architect manifolds in the skill tree.' },
+  { id: '45', file: '45_orbital_shuttle_engineer.png', title: 'Orbital Shuttle Engineer', cat: 'NPC', sub: 'NPC — SPACEPORT TECH', stats: 'TIER: SHUTTLE+ | SERVICE: OVERHAUL', rules: 'Services sleeper shuttles & starship thrusters at Vespera Spaceport. Boosts fuel efficiency & installs long-haul cargo bays.' },
+  { id: '46', file: '46_white_tower_concierge.png', title: 'White Tower Concierge', cat: 'NPC', sub: 'NPC — TOWER GATEKEEPER', stats: 'ZONE: WHITE HEIGHTS | ROLE: ACCESS', rules: 'Guards the lobby & elevator at White Heights towers. Accepts parcels, directs you to lockers, or grants elevator access to penthouse doors.' },
+  { id: '47', file: '47_under_span_middleman.png', title: 'Under-Span Middleman', cat: 'NPC', sub: 'NPC — UNDERWORLD RUNG 2', stats: 'ZONE: UNDER-SPAN | RUNG: MID-LEVEL', rules: 'Operates out of the Under-Span open bar. Pays higher sums for discreet runs & hot cargo; introduces reliable earners to The Trough Boss.' },
+  { id: '48', file: '48_the_trough_boss.png', title: 'The Trough Boss', cat: 'NPC', sub: 'NPC — UNDERWORLD RUNG 3', stats: 'ZONE: THE TROUGH | RUNG: CRIME BOSS', rules: 'Rules the syndicate from deep inside The Trough. Highest-paying underworld contracts & loan sharks—failing a job turns the whole district hostile.' },
+  { id: '49', file: '49_market_ward_noodle_chef.png', title: 'Market Ward Noodle Chef', cat: 'NPC', sub: 'NPC — FOOD STAND VENDOR', stats: 'ZONE: MARKET WARD | SERVICE: FOOD & RUNS', rules: 'Serves hot noodle bowls & hires foot/bike runners directly. Restores hunger & warmth; fast deliveries earn bonus tips.' },
+  { id: '50', file: '50_skewer_cart_vendor.png', title: 'Skewer Cart Vendor', cat: 'NPC', sub: 'NPC — STREET CART VENDOR', stats: 'ZONE: MIDTOWN | SERVICE: STREET FOOD', rules: 'Grills spiced skewers on busy midtown corners late into the night. Cheap, portable energy boost & quick neighborhood pickup orders.' },
+  { id: '51', file: '51_rail_gun.png', title: 'Rail Gun', cat: 'Weapon', sub: 'WEAPON — HEAVY ELECTROMAGNETIC', stats: 'TYPE: HEAVY RANGED | EFFECT: PIERCE LINE', rules: 'Charges up and fires a hyper-velocity slug straight through everyone in a line. Slow-motion kill shots; heavy deterrent against muggers.' },
+  { id: '52', file: '52_laser_rifle.png', title: 'Laser Rifle', cat: 'Weapon', sub: 'WEAPON — DIRECTED ENERGY', stats: 'TYPE: RANGED | EFFECT: PRECISION', rules: 'Aims steadily and fires focused thermal beams at long range. High accuracy; draws police scrutiny if carried openly in White Heights.' },
+  { id: '53', file: '53_shock_baton.png', title: 'Shock Baton', cat: 'Weapon', sub: 'WEAPON — MELEE STUN', stats: 'TYPE: MELEE | EFFECT: SHOVE & STUN', rules: 'Swings wide to shove attackers back and deliver a high-voltage jolt. Legal to carry in Midtown; effective crowd control against thugs.' },
+  { id: '54', file: '54_street_blade.png', title: 'Street Blade', cat: 'Weapon', sub: 'WEAPON — CLOSE MELEE', stats: 'TYPE: LIGHT MELEE | EFFECT: FAST STRIKE', rules: 'Stabs fast and close in tight alleys. Easily concealed past patrols; pairs with double-tap dodges for rapid counterattacks.' },
+  { id: '55', file: '55_basic_bike_lock.png', title: 'Basic Bike Lock', cat: 'Gear', sub: 'GEAR — SECURITY', stats: 'TYPE: SECURITY | EFFECT: ANTI-THEFT', rules: 'Starter item for Under-Span couriers. Secures your parked bicycle at the kerb—reduces theft risk in The Slips & rough districts.' },
+  { id: '56', file: '56_gps_anti_theft_tracker.png', title: 'GPS Anti-Theft Tracker', cat: 'Gear', sub: 'GEAR — VEHICLE TECH', stats: 'TYPE: VEHICLE TECH | EFFECT: LOCATE RIDE', rules: 'Installed by garage mechanics onto bikes & cars. Pings stolen vehicles on your map—avoiding impound wait times or chop-shop buybacks.' },
+  { id: '57', file: '57_clinic_healing_kit.png', title: 'Clinic Healing Kit', cat: 'Gear', sub: 'GEAR — MEDICAL', stats: 'TYPE: CONSUMABLE | EFFECT: RESTORE HP', rules: 'Starter item for Dockside Brawlers; sold at city clinics. Restores health on the street before zero HP triggers a clinic blackout.' },
+  { id: '58', file: '58_sleep_pod_pass.png', title: 'Sleep Pod Pass', cat: 'Gear', sub: 'GEAR — LODGING', stats: 'TYPE: LODGING | EFFECT: RESTORE ENERGY', rules: 'Rented by the hour or until 06:00 at stacked capsule blocks. Safe off-street rest that restores fatigue without risking a street mugging.' },
+  { id: '59', file: '59_aethelgard_holdings.png', title: 'Aethelgard Holdings', cat: 'Faction', sub: 'FACTION — ENIGMA CORP', stats: 'COLOR: VIOLET ONLY | ACCESS: CLOSED', rules: 'Lone black hexagonal monolith bathed in exclusive violet light. Buys every scrap of ATV ore & alien artifacts; draws dangerous attention.' },
+  { id: '60', file: '60_the_architects.png', title: 'The Architects', cat: 'Faction', sub: 'MYSTERY — PRE-VALENCE RACE', stats: 'STATUS: VANISHED | ERA: PRE-VALENCE', rules: 'Vanished starfaring civilization—also called The Gone or NTE. Left puzzle-box artifacts across distant worlds without a single grave behind.' },
+  { id: '61a', file: '61a_atv_matrix.png', title: 'ATV Matrix (Containment)', cat: 'Faction', sub: 'MYSTERY — ARGENTUM TRI-VALENCE', stats: 'SOURCE: OFF-WORLD | BUYER: AETHELGARD', rules: 'Rare off-world ore capable of storing vast energy at the molecular level. Uncracked by human science; powers working Architect artifacts.' },
+  { id: '61b', file: '61b_atv_matrix_alt.png', title: 'Argentum Tri-Valence (Alt)', cat: 'Faction', sub: 'RESOURCE — ATV MATRIX', stats: 'VALUE: $2,400 | RARITY: RARE', rules: 'Dormant molecular energy. Requires an unlocked Vesperan Artifact to activate hyper-drive jump.' },
+  { id: '62', file: '62_under_span_chop_shop.png', title: 'Under-Span Chop Shop', cat: 'Faction', sub: 'FACTION — BLACK MARKET GARAGE', stats: 'ZONE: UNDER-SPAN | FEE: 1/3 VALUE CASH', rules: 'Subterranean garage hidden in the old ship cavern. Buys back your stolen bike or car for one-third of its new price—cash only, no questions.' },
+  { id: '63', file: '63_noodle_shack.png', title: 'Market Ward Noodle Shack', cat: 'District', sub: 'LOCATION — MIDTOWN STREET STALL', stats: 'ZONE: MARKET WARD | SERVICE: FOOD & RUNS', rules: 'Steaming late-night noodle stall tucked into Market Ward narrow lanes. Serves cheap, warming meals and dispatches rapid neighborhood food runs.' }
+];
+
+const CARD_BACKS = [
+  { name: 'Interrobang ‽', file: 'back_01_interrobang.png' },
+  { name: 'Off-Hour Games', file: 'back_02_off_hour_games.png' }
+];
+let activeBackIndex = 0;
+let activeModalCard = null;
+
+// --- THREE.JS SCENE SETUP ---
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+camera.position.set(0, 0.4, 8.2);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxDistance = 14;
+controls.minDistance = 3.2;
+
+// Lighting (Neon-noir Stella Beach rim lights)
+scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.4);
+keyLight.position.set(4, 6, 7);
+scene.add(keyLight);
+
+const cyanRim = new THREE.PointLight(0x38bdf8, 4.5, 18);
+cyanRim.position.set(-5, 2, 4);
+scene.add(cyanRim);
+
+const violetRim = new THREE.PointLight(0xa855f7, 4.5, 18);
+violetRim.position.set(5, -2, 4);
+scene.add(violetRim);
+
+// Fallback procedural texture if local file hasn't been placed in ./cards_synced/ yet
+function createPlaceholderTexture(label, sub) {
+  const c = document.createElement('canvas');
+  c.width = 500; c.height = 700;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 500, 700);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, 464, 664);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('‽', 250, 140);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(label, 250, 340);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '18px monospace';
+  ctx.fillText(sub, 250, 385);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const texLoader = new THREE.TextureLoader();
+const texCache = new Map();
+
+function loadCardTexture(filename, fallbackTitle, fallbackSub) {
+  if (texCache.has(filename)) return texCache.get(filename);
+  const placeholder = createPlaceholderTexture(fallbackTitle, fallbackSub);
+  texCache.set(filename, placeholder);
+  texLoader.load(
+    ASSET_BASE + filename,
+    (loaded) => {
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.anisotropy = 8;
+      texCache.set(filename, loaded);
+      activeCardMeshes.forEach(m => m.userData.refreshTextures && m.userData.refreshTextures());
+    },
+    undefined,
+    () => { /* Keep clean placeholder if file path isn't served yet */ }
+  );
+  return placeholder;
+}
+
+// Build a double-sided 3D card mesh (Front + Edge + Back)
+const cardGeo = new THREE.BoxGeometry(2.1, 2.94, 0.035);
+const edgeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+let activeCardMeshes = [];
+
+function create3DCard(cardData, xPos, startFaceDown = true) {
+  const frontMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 });
+  const backMat = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 });
+
+  const mesh = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, edgeMat, edgeMat, frontMat, backMat]);
+  mesh.position.set(xPos, 0, 0);
+  mesh.userData = {
+    card: cardData,
+    flipped: !startFaceDown,
+    targetRotY: startFaceDown ? Math.PI : 0,
+    targetX: xPos,
+    hoverLift: 0,
+    refreshTextures() {
+      frontMat.map = loadCardTexture(cardData.file, cardData.title, cardData.sub);
+      frontMat.needsUpdate = true;
+      const backInfo = CARD_BACKS[activeBackIndex];
+      backMat.map = loadCardTexture(backInfo.file, 'INTERROBANG', backInfo.name);
+      backMat.needsUpdate = true;
+    }
+  };
+  mesh.userData.refreshTextures();
+  mesh.rotation.y = mesh.userData.targetRotY;
+  scene.add(mesh);
+  activeCardMeshes.push(mesh);
+  return mesh;
+}
+
+function clearStage() {
+  activeCardMeshes.forEach(m => scene.remove(m));
+  activeCardMeshes = [];
+}
+
+// Deal a 4-card booster pack with weighted variety
+window.dealBoosterPack = function () {
+  clearStage();
+  const shuffled = [...DECK].sort(() => Math.random() - 0.5);
+  const hand = shuffled.slice(0, 4);
+  const spacing = 2.45;
+  hand.forEach((card, i) => {
+    const x = (i - 1.5) * spacing;
+    const mesh = create3DCard(card, x, true);
+    mesh.position.y = 4.5 + i * 0.6;
+  });
+  document.getElementById('stage-caption').innerHTML =
+    'Click any card to <strong>Flip</strong> · Drag to orbit in 3D · Double-click a revealed card for full lore';
+};
+
+window.flipAllCards = function () {
+  const anyFaceDown = activeCardMeshes.some(m => !m.userData.flipped);
+  activeCardMeshes.forEach(m => {
+    m.userData.flipped = anyFaceDown;
+    m.userData.targetRotY = anyFaceDown ? 0 : Math.PI;
+  });
+};
+
+window.resetCamera = function () {
+  camera.position.set(0, 0.4, 8.2);
+  controls.target.set(0, 0, 0);
+};
+
+window.toggleCardBack = function () {
+  activeBackIndex = (activeBackIndex + 1) % CARD_BACKS.length;
+  document.getElementById('btn-back-toggle').textContent = 'Back: ' + CARD_BACKS[activeBackIndex].name;
+  activeCardMeshes.forEach(m => m.userData.refreshTextures());
+};
+
+// Raycasting for click-to-flip & hover tilt
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hoveredMesh = null;
+let pointerDownPos = { x: 0, y: 0 };
+
+canvas.addEventListener('pointerdown', (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(activeCardMeshes);
+  hoveredMesh = hits.length ? hits[0].object : null;
+  canvas.style.cursor = hoveredMesh ? 'pointer' : 'grab';
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+  if (dist > 6 || !hoveredMesh) return;
+  hoveredMesh.userData.flipped = !hoveredMesh.userData.flipped;
+  hoveredMesh.userData.targetRotY = hoveredMesh.userData.flipped ? 0 : Math.PI;
+});
+
+canvas.addEventListener('dblclick', () => {
+  if (hoveredMesh && hoveredMesh.userData.flipped) {
+    openModal(hoveredMesh.userData.card);
+  }
+});
+
+// Animation Loop
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  activeCardMeshes.forEach((mesh, idx) => {
+    mesh.position.y += (0 - mesh.position.y) * 0.1;
+    const targetZ = hoveredMesh === mesh ? 0.45 : 0;
+    mesh.position.z += (targetZ - mesh.position.z) * 0.14;
+    mesh.rotation.y += (mesh.userData.targetRotY - mesh.rotation.y) * 0.14;
+    mesh.rotation.z = Math.sin(t * 1.4 + idx) * 0.015;
+  });
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+function resizeRenderer() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+window.addEventListener('resize', resizeRenderer);
+resizeRenderer();
+dealBoosterPack();
+animate();
+
+// --- GALLERY & MODAL LOGIC ---
+window.switchMode = function (mode) {
+  const isPack = mode === 'pack';
+  document.getElementById('stage-section').style.display = isPack ? 'flex' : 'none';
+  document.getElementById('gallery-section').style.display = isPack ? 'none' : 'block';
+  document.getElementById('btn-pack-mode').classList.toggle('active', isPack);
+  document.getElementById('btn-gallery-mode').classList.toggle('active', !isPack);
+  if (isPack) resizeRenderer();
+  else renderGallery();
+};
+
+window.renderGallery = function () {
+  const q = document.getElementById('search-box').value.trim().toLowerCase();
+  const cat = document.getElementById('category-filter').value;
+  const grid = document.getElementById('card-grid');
+  grid.innerHTML = '';
+
+  const filtered = DECK.filter(c => {
+    const matchCat = cat === 'ALL' || c.cat === cat;
+    const matchText = !q ||
+      c.title.toLowerCase().includes(q) ||
+      c.sub.toLowerCase().includes(q) ||
+      c.rules.toLowerCase().includes(q) ||
+      c.stats.toLowerCase().includes(q);
+    return matchCat && matchText;
+  });
+
+  document.getElementById('gallery-count').textContent = `Showing ${filtered.length} of ${DECK.length} cards`;
+
+  filtered.forEach(card => {
+    const tile = document.createElement('div');
+    tile.className = 'card-tile';
+    tile.onclick = () => openModal(card);
+    tile.innerHTML = `
+      <img src="${ASSET_BASE}${card.file}" alt="${card.title}" loading="lazy"
+           onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22500%22 height=%22700%22><rect width=%22100%25%22 height=%22100%25%22 fill=%22%230f172a%22/><text x=%2250%25%22 y=%2245%25%22 fill=%22%2338bdf8%22 font-size=%2248%22 text-anchor=%22middle%22>‽</text><text x=%2250%25%22 y=%2255%25%22 fill=%22%23e2e8f0%22 font-size=%2222%22 text-anchor=%22middle%22>${encodeURIComponent(card.title)}</text></svg>'" />
+      <div class="card-meta">
+        <div class="num">#${card.id} · ${card.cat.toUpperCase()}</div>
+        <h3>${card.title}</h3>
+        <p>${card.stats}</p>
+      </div>
+    `;
+    grid.appendChild(tile);
+  });
+};
+
+window.openModal = function (card) {
+  activeModalCard = card;
+  document.getElementById('modal-img').src = ASSET_BASE + card.file;
+  document.getElementById('modal-cat').textContent = `#${card.id} · ${card.cat.toUpperCase()}`;
+  document.getElementById('modal-title').textContent = card.title;
+  document.getElementById('modal-sub').textContent = card.sub;
+  document.getElementById('modal-rules').textContent = card.rules;
+  document.getElementById('modal-stats').textContent = card.stats;
+  document.getElementById('inspect-modal').style.display = 'flex';
+};
+
+window.closeModal = function (e) {
+  if (e.target.id === 'inspect-modal') {
+    document.getElementById('inspect-modal').style.display = 'none';
+  }
+};
+
+window.inspectIn3D = function () {
+  if (!activeModalCard) return;
+  document.getElementById('inspect-modal').style.display = 'none';
+  switchMode('pack');
+  clearStage();
+  create3DCard(activeModalCard, 0, false);
+  camera.position.set(0, 0.1, 5.2);
+  controls.target.set(0, 0, 0);
+  document.getElementById('stage-caption').innerHTML =
+    `Inspecting <strong>${activeModalCard.title}</strong> · Drag to rotate 360° or click to view back`;
+};
+</script>
+</body>
+</html>
