@@ -617,7 +617,7 @@ canvas.addEventListener('pointerdown', (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
 });
 
-canvas.addEventListener('pointermove', (e) => {
+function updateHovered(e) {
   const rect = canvas.getBoundingClientRect();
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -625,11 +625,16 @@ canvas.addEventListener('pointermove', (e) => {
   const hits = raycaster.intersectObjects(activeCardMeshes);
   hoveredMesh = hits.length ? hits[0].object : null;
   canvas.style.cursor = hoveredMesh ? 'pointer' : 'grab';
-});
+}
+
+canvas.addEventListener('pointermove', updateHovered);
 
 canvas.addEventListener('pointerup', (e) => {
   const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-  if (dist > 6 || !hoveredMesh) return;
+  if (dist > 6) return;
+  // A tap on a touch screen sends no pointermove, so find the card under the tap here
+  updateHovered(e);
+  if (!hoveredMesh) return;
   hoveredMesh.userData.flipped = !hoveredMesh.userData.flipped;
   hoveredMesh.userData.targetRotY = hoveredMesh.userData.flipped ? 0 : Math.PI;
 });
